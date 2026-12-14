@@ -22,13 +22,13 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
         }
 
-        // Dilewati saat `npm run dev`, karena aset datang dari server Vite
-        if (! Vite::isRunningHot()) {
+        // Dilewati saat `npm run dev` (aset dari server Vite) dan di halaman debug Laravel
+        if (! Vite::isRunningHot() && ! (config('app.debug') && $response->isServerError())) {
             $response->headers->set('Content-Security-Policy', implode('; ', [
                 "default-src 'self'",
-                "script-src 'self' 'unsafe-inline'",
-                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-                'font-src https://fonts.gstatic.com',
+                "script-src 'self'",
+                "style-src 'self'",
+                "font-src 'self'",
                 "img-src 'self' data: https://www.google.com https://*.gstatic.com",
                 "connect-src 'self'",
                 "form-action 'self' https://accounts.google.com",

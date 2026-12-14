@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\EnsurePinIsVerified;
+use App\Http\Middleware\RedirectAsJson;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        $middleware->appendToGroup('web', RedirectAsJson::class);
 
         // Keluar dan mengunci harus selalu berhasil, walau token di halaman sudah basi.
         // Cookie sesi SameSite=Lax tetap mencegah situs lain memicunya.

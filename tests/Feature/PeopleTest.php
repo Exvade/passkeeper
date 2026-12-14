@@ -44,8 +44,8 @@ class PeopleTest extends TestCase
     {
         $this->addPassword($this->user, 'PunyaSaya');
 
-        $this->get('/dashboard')->assertOk()->assertSee('PunyaSaya')->assertSee('Tambah orang')
-            ->assertDontSee('Pilih & pindahkan', false);
+        $html = $this->get('/dashboard')->assertOk()->assertDontSee('id="pickToggle"', false)->getContent();
+        $this->assertSame(['PunyaSaya'], $this->visibleRows($html));
     }
 
     public function test_add_person_then_move_existing_passwords(): void
@@ -55,14 +55,14 @@ class PeopleTest extends TestCase
 
         $this->post('/people', ['name' => 'Ibu']);
         $mom = Person::sole();
-        $this->get("/dashboard?person={$mom->id}")->assertSee('Belum ada password milik Ibu')->assertSee('move_to='.$mom->id);
+        $this->assertSame([], $this->visibleRows($this->get("/dashboard?person={$mom->id}")->assertSee('Ibu')->getContent()));
 
         $this->patch('/passwords/move', ['ids' => [$bank->id], 'person_id' => $mom->id])
             ->assertRedirect("/dashboard?person={$mom->id}")->assertSessionHas('success', '1 password dipindahkan ke Ibu.');
 
-        $this->get("/dashboard?person={$mom->id}")->assertSee('BankIbu')->assertDontSee('PunyaSaya');
-        $this->get('/dashboard')->assertSee('PunyaSaya')->assertDontSee('BankIbu');
-        $this->get('/dashboard?person=all')->assertSee('PunyaSaya')->assertSee('BankIbu');
+        $this->assertSame(['BankIbu'], $this->visibleRows($this->get("/dashboard?person={$mom->id}")->getContent()));
+        $this->assertSame(['PunyaSaya'], $this->visibleRows($this->get('/dashboard')->getContent()));
+        $this->assertSame(['BankIbu', 'PunyaSaya'], $this->visibleRows($this->get('/dashboard?person=all')->getContent()));
         $this->get("/passwords/{$bank->id}/decrypt")->assertJson(['raw_password' => 'rahasia-BankIbu']);
 
         // Kembali ke Saya

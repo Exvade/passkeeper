@@ -9,6 +9,8 @@ class Password extends Model
 {
     use HasFactory;
 
+    public const CATEGORIES = ['Sosmed', 'Pekerjaan', 'Keuangan', 'Hiburan', 'Lainnya'];
+
     // Izinkan kolom ini diisi secara massal
     protected $fillable = [
         'user_id',

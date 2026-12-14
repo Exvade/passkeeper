@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-DK6L2JjX.css",
+    "file": "assets/app-DxeTw0X2.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -8,8 +8,16 @@
       "app.css"
     ]
   },
+  "resources/fonts/jakarta.woff2": {
+    "file": "assets/jakarta-eXO_dkmS.woff2",
+    "src": "resources/fonts/jakarta.woff2"
+  },
+  "resources/fonts/jetbrains-mono.woff2": {
+    "file": "assets/jetbrains-mono-B9CIFXIH.woff2",
+    "src": "resources/fonts/jetbrains-mono.woff2"
+  },
   "resources/js/app.js": {
-    "file": "assets/app-DIuewKhF.js",
+    "file": "assets/app-DL4osKP2.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

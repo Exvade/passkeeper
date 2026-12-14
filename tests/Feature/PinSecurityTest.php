@@ -99,8 +99,8 @@ class PinSecurityTest extends TestCase
         $this->actingAs($user);
         $this->unlock();
 
-        $this->delete("/social-accounts/{$second->id}", ['pin' => '000000'])->assertSessionHas('error');
-        $this->delete("/social-accounts/{$second->id}")->assertSessionHas('error');
+        $this->delete("/social-accounts/{$second->id}", ['pin' => '000000'])->assertSessionHasErrors('pin');
+        $this->delete("/social-accounts/{$second->id}")->assertSessionHasErrors('pin');
         $this->assertModelExists($second);
 
         $this->delete("/social-accounts/{$second->id}", ['pin' => '123456'])->assertSessionHas('success');

@@ -1,22 +1,14 @@
-<!DOCTYPE html>
-<html lang="id">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kebijakan Privasi - PassKeeper</title>
-    @vite('resources/css/app.css')
-</head>
-
-<body class="bg-slate-50 font-sans antialiased text-slate-600">
-    <main class="max-w-2xl mx-auto px-6 py-12">
-        <a href="{{ route('login') }}" class="text-sm text-indigo-600 hover:underline">&larr; Kembali</a>
-
-        <h1 class="text-3xl font-bold text-slate-900 mt-6">Kebijakan Privasi</h1>
-        <p class="text-sm text-slate-400 mt-2">Berlaku sejak 14 Desember 2026</p>
-
-        <div
-            class="mt-8 space-y-4 leading-relaxed [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:pt-5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2">
+<x-layouts.base title="Kebijakan Privasi">
+    <header class="bg-blue text-white">
+        <div class="max-w-2xl mx-auto px-5 pt-6 pb-10">
+            <a href="{{ route('login') }}" class="inline-flex items-center gap-2.5 font-bold text-lg">
+                <x-logo class="h-9 w-auto" /> PassKeeper</a>
+            <h1 class="text-3xl sm:text-4xl font-bold mt-10">Kebijakan Privasi</h1>
+            <p class="mt-2 text-white/80">Berlaku sejak 14 Desember 2026</p>
+        </div>
+    </header>
+    <main class="max-w-2xl mx-auto px-5 py-10">
+        <div class="prose-id leading-relaxed">
             <p>PassKeeper adalah aplikasi untuk menyimpan password. Halaman ini menjelaskan data apa yang kami simpan,
                 untuk apa, dan apa saja yang bisa Anda lakukan terhadapnya.</p>
 
@@ -50,7 +42,6 @@
                 <li><strong>Google Sign-In</strong> untuk proses masuk.</li>
                 <li><strong>Google Favicon</strong> untuk menampilkan ikon situs. Kalau Anda mengisi URL, browser Anda
                     mengirim nama domainnya ke Google. Kosongkan URL kalau tidak menginginkannya.</li>
-                <li><strong>Google Fonts</strong> untuk huruf di beberapa halaman.</li>
                 <li><strong>Hostinger</strong> sebagai penyedia server tempat data disimpan.</li>
             </ul>
 
@@ -71,12 +62,11 @@
             <p>Kalau kebijakan ini berubah, versi terbarunya akan ditampilkan di halaman ini.</p>
             @if (config('app.privacy_contact'))
                 <p>Pertanyaan tentang data Anda bisa dikirim ke
-                    <a class="text-indigo-600 hover:underline"
+                    <a class="link"
                         href="mailto:{{ config('app.privacy_contact') }}">{{ config('app.privacy_contact') }}</a>.
                 </p>
             @endif
         </div>
+        <p class="mt-12"><a href="{{ route('login') }}" class="link">Kembali ke PassKeeper</a></p>
     </main>
-</body>
-
-</html>
+</x-layouts.base>

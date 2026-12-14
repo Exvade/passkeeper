@@ -73,8 +73,9 @@ class VaultTest extends TestCase
 
         $this->assertStringNotContainsString('encrypted_password', $html);
         $this->assertStringNotContainsString('href="javascript:', $html);
-        $this->assertStringContainsString('copyText(this.dataset.copy)', $html);
-        $this->assertStringNotContainsString('copyText(\'', $html);
+        // Tidak ada script atau handler di dalam HTML, sesuai CSP
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)|\son[a-z]+=/i', $html);
+        $this->assertStringNotContainsString('<select', $html);
     }
 
     public function test_favicon_request_only_contains_the_domain(): void
@@ -84,13 +85,41 @@ class VaultTest extends TestCase
         $this->get('/dashboard')->assertSee('favicons?domain=contoh.com&sz=64', false);
     }
 
-    public function test_search_handles_special_characters(): void
+    public function test_special_characters_are_searchable_and_initial_filter_comes_from_url(): void
     {
-        $this->addPassword($this->user, ['site_name' => 'H&M']);
+        $this->addPassword($this->user, ['site_name' => 'H&M', 'category' => 'Hiburan']);
         $this->addPassword($this->user, ['site_name' => 'Lain']);
 
-        $this->get('/dashboard?'.http_build_query(['search' => 'H&M', 'category' => 'Semua']), self::XHR)
-            ->assertOk()->assertSee('H&M')->assertDontSee('Lain</h3>', false);
+        $html = $this->get('/dashboard?category=Hiburan')->assertOk()->getContent();
+        $this->assertStringContainsString('data-search="h&amp;m budi ', $html);
+        $this->assertSame(['H&M'], $this->visibleRows($html));
+        $this->assertSame(['H&M', 'Lain'], $this->visibleRows($this->get('/dashboard?category=ngawur')->getContent()));
+    }
+
+    public function test_dashboard_query_count_does_not_grow_with_data(): void
+    {
+        foreach (range(1, 30) as $i) {
+            $person = $this->user->people()->create(['name' => "Orang $i"]);
+            $this->addPassword($this->user, ['person_id' => $person->id]);
+        }
+
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        $this->get('/dashboard')->assertOk();
+        $this->assertLessThanOrEqual(5, count(\Illuminate\Support\Facades\DB::getQueryLog()));
+    }
+
+    public function test_ajax_forms_receive_json(): void
+    {
+        $this->post('/passwords', [], self::XHR + ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonValidationErrors(['site_name', 'password']);
+
+        $this->post('/passwords', [
+            'site_name' => 'Baru', 'username' => 'u', 'category' => 'Lainnya', 'password' => 'x',
+        ], self::XHR + ['Accept' => 'application/json'])
+            ->assertOk()->assertJson(['redirect' => route('dashboard', ['person' => 'me'])]);
+
+        // Pesan flash masih ada untuk halaman berikutnya
+        $this->get('/dashboard')->assertSee('Data tersimpan!');
     }
 
     public function test_export_requires_pin_and_contains_only_own_data(): void
@@ -101,8 +130,8 @@ class VaultTest extends TestCase
         $this->addPassword($this->makeUser('b'), ['site_name' => 'MilikOrang']);
 
         $this->get('/export')->assertStatus(405);
-        $this->post('/export')->assertRedirect('/dashboard')->assertSessionHas('error');
-        $this->post('/export', ['pin' => '000000'])->assertRedirect('/dashboard')->assertSessionHas('error');
+        $this->post('/export')->assertSessionHasErrors('pin');
+        $this->post('/export', ['pin' => '000000'])->assertSessionHasErrors('pin');
 
         $response = $this->post('/export', ['pin' => '123456'])->assertOk();
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));

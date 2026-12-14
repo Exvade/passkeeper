@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Support\PinLock;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 class SocialAccountController extends Controller
 {
@@ -16,11 +15,7 @@ class SocialAccountController extends Controller
         $user = $request->user();
         $account = $user->socialAccounts()->findOrFail($id);
 
-        try {
-            PinLock::check($user, (string) $request->string('pin'));
-        } catch (ValidationException $e) {
-            return redirect()->route('dashboard')->with('error', $e->validator->errors()->first());
-        }
+        PinLock::check($user, (string) $request->string('pin'));
 
         if ($user->socialAccounts()->count() <= 1) {
             return redirect()->route('dashboard')

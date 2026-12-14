@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Encryption\DecryptException; // [WAJIB ADA]
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class PasswordController extends Controller
 {
@@ -47,48 +46,40 @@ class PasswordController extends Controller
         return ['nullable', 'integer', Rule::exists('people', 'id')->where('user_id', $request->user()->id)];
     }
 
+    // Semua baris dikirim sekaligus (tanpa password), lalu disaring di browser.
+    // Jadi pindah tab, kategori, dan mencari tidak perlu request baru.
     public function index(Request $request) {
-        $query = Password::with('person')->where('user_id', auth()->id());
+        $user = $request->user();
 
-        // 0. Pemilik: 'me' (bawaan), 'all', atau id orang
-        $people = $request->user()->people()->withCount('passwords')->orderBy('id')->get();
-        $person = (string) $request->string('person', 'me');
-        $currentPerson = $people->firstWhere('id', (int) $person);
-        if (! $currentPerson && $person !== 'all') {
-            $person = 'me';
+        $passwords = $user->passwords()
+            ->select(['id', 'person_id', 'site_name', 'username', 'site_url', 'category', 'is_favorite'])
+            ->get()
+            ->sortBy([
+                ['is_favorite', 'desc'],
+                fn ($a, $b) => strnatcasecmp($a->site_name, $b->site_name),
+            ]);
+
+        $people = $user->people()->orderBy('id')->get();
+        $names = ['me' => 'Saya'] + $people->pluck('name', 'id')->all();
+        $counts = $passwords->countBy(fn ($p) => $p->person_id ?? 'me');
+
+        $owners = [];
+        foreach ($names as $key => $name) {
+            $owners[] = ['key' => (string) $key, 'name' => $name, 'count' => $counts[$key] ?? 0];
         }
-        if ($person !== 'all') {
-            $query->where('person_id', $currentPerson?->id);
+        if ($people->isNotEmpty()) {
+            $owners[] = ['key' => 'all', 'name' => 'Semua', 'count' => $passwords->count()];
         }
 
-        // 1. Filter Pencarian
-        $search = (string) $request->string('search');
-        if ($search !== '') {
-            $query->where(function($q) use ($search) {
-                $q->where('site_name', 'like', "%{$search}%")
-                  ->orWhere('username', 'like', "%{$search}%");
-            });
-        }
-
-        // 2. Filter Kategori
+        // Tab awal dari URL; nilai yang tidak dikenal kembali ke bawaan
+        $person = (string) $request->string('person');
+        $person = in_array($person, array_column($owners, 'key'), true) ? $person : 'me';
         $category = (string) $request->string('category');
-        if ($category !== '' && $category !== 'Semua') {
-            $query->where('category', $category);
-        }
+        $category = in_array($category, Password::CATEGORIES, true) ? $category : 'Semua';
 
-        // 3. Sorting
-        $passwords = $query->orderBy('is_favorite', 'desc')
-                           ->latest()
-                           ->get();
-        
-        // Jika request dari AJAX (Realtime Search)
-        if ($request->ajax()) {
-            return view('partials.password-list', compact('passwords', 'people', 'person', 'currentPerson'))->render();
-        }
+        $accounts = $user->socialAccounts;
 
-        $mineCount = $request->user()->passwords()->whereNull('person_id')->count();
-
-        return view('dashboard', compact('passwords', 'people', 'person', 'currentPerson', 'mineCount'));
+        return view('dashboard', compact('passwords', 'people', 'names', 'owners', 'person', 'category', 'accounts'));
     }
 
     public function store(Request $request) {
@@ -160,11 +151,7 @@ class PasswordController extends Controller
     // Isi file tidak terenkripsi, jadi wajib konfirmasi PIN
     public function export(Request $request)
     {
-        try {
-            PinLock::check($request->user(), (string) $request->string('pin'));
-        } catch (ValidationException $e) {
-            return redirect()->route('dashboard')->with('error', $e->validator->errors()->first());
-        }
+        PinLock::check($request->user(), (string) $request->string('pin'));
 
         $fileName = 'passkeeper-backup-' . date('Y-m-d_H-i') . '.csv';
         
