@@ -110,7 +110,7 @@ class VaultTest extends TestCase
         $this->assertStringNotContainsString('MilikOrang', $csv);
 
         $rows = array_map(fn ($line) => str_getcsv($line, ';', '"', ''), explode("\n", trim($csv)));
-        $this->assertSame(['Lainnya', 'Situs', 'budi', 'a\\"b;c', 'https://contoh.com'], $rows[1]);
+        $this->assertSame(['Lainnya', 'Situs', 'budi', 'a\\"b;c', 'https://contoh.com', 'Saya'], $rows[1]);
     }
 
     public function test_vault_locks_itself_when_idle_but_not_while_active(): void

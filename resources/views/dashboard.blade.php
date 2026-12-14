@@ -27,6 +27,22 @@
             color: #cbd5e1;
         }
 
+        .select-overlay {
+            display: none;
+        }
+
+        body.selecting .select-overlay {
+            display: block;
+        }
+
+        body.selecting .card-actions {
+            visibility: hidden;
+        }
+
+        body.selecting main {
+            padding-bottom: 10rem;
+        }
+
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
@@ -101,6 +117,7 @@
 
             <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
                 <form action="{{ route('dashboard') }}" method="GET" class="relative w-full md:w-64">
+                    <input type="hidden" name="person" value="{{ $person }}">
                     @if (request('category'))
                         <input type="hidden" name="category" value="{{ request('category') }}">
                     @endif
@@ -127,11 +144,31 @@
             </div>
         </div>
 
+        @include('partials.people-tabs')
+
+        @if ($people->isNotEmpty())
+            <div class="flex justify-end items-center gap-5 mb-4 text-sm font-semibold">
+                @if ($currentPerson)
+                    <button type="button" data-id="{{ $currentPerson->id }}" data-name="{{ $currentPerson->name }}"
+                        onclick="openPersonModal(this.dataset.id, this.dataset.name)"
+                        class="flex items-center gap-1.5 text-slate-500 hover:text-indigo-600 transition">
+                        <i data-feather="edit-2" class="w-4 h-4"></i> Ubah {{ $currentPerson->name }}
+                    </button>
+                @endif
+                @if ($passwords->isNotEmpty())
+                    <button type="button" onclick="startSelecting()"
+                        class="flex items-center gap-1.5 text-slate-500 hover:text-indigo-600 transition">
+                        <i data-feather="check-square" class="w-4 h-4"></i> Pilih & pindahkan
+                    </button>
+                @endif
+            </div>
+        @endif
+
         {{-- Tabs --}}
         <div class="flex gap-2 overflow-x-auto pb-2 mb-6 no-scrollbar">
             @php $categories = ['Semua', 'Sosmed', 'Pekerjaan', 'Keuangan', 'Hiburan', 'Lainnya']; @endphp
             @foreach ($categories as $cat)
-                <a href="{{ route('dashboard', ['category' => $cat, 'search' => request('search')]) }}"
+                <a href="{{ route('dashboard', ['person' => $person, 'category' => $cat, 'search' => request('search')]) }}"
                     class="px-5 py-2 rounded-full text-sm font-semibold transition whitespace-nowrap border 
                    {{ request('category') == $cat || (!request('category') && $cat == 'Semua')
                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-500/20'
@@ -175,6 +212,20 @@
                             <option value="Lainnya">Lainnya</option>
                         </select>
                     </div>
+
+                    @if ($people->isNotEmpty())
+                        <div>
+                            <label for="inputPerson"
+                                class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Milik</label>
+                            <select id="inputPerson" name="person_id"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-700 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+                                <option value="">Saya</option>
+                                @foreach ($people as $p)
+                                    <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
@@ -377,6 +428,8 @@
             </div>
         </div>
     </div>
+
+    @include('partials.people-manage')
 
     {{-- TOAST --}}
     <div id="toast"
@@ -608,11 +661,12 @@
             const container = document.getElementById('password-container');
             container.style.opacity = '0.5';
             try {
-                const response = await api(`/dashboard?${new URLSearchParams({ search, category })}`);
+                const response = await api(`/dashboard?${new URLSearchParams({ person: @js($person), search, category })}`);
                 if (!response.ok) throw new Error('Gagal mencari data');
                 const html = await response.text();
                 container.innerHTML = html;
                 feather.replace();
+                applySelection();
             } catch (error) {
                 console.error(error);
             } finally {
@@ -638,7 +692,13 @@
         // 1. SCROLL LOCK LOGIC (Ditambahkan di semua open/close)
         // Saat modal buka, body dikasih class overflow-hidden biar gak bisa scroll belakangnya
 
+        function setPersonInput(id) {
+            const input = document.getElementById('inputPerson');
+            if (input) input.value = id ?? '';
+        }
+
         function openAddModal() {
+            setPersonInput(@js($currentPerson?->id));
             modal.classList.remove('hidden');
             document.body.classList.add('overflow-hidden'); // LOCK SCROLL
             form.action = "{{ route('passwords.store') }}";
@@ -655,6 +715,7 @@
         }
 
         function openEditModal(data) {
+            setPersonInput(data.person_id);
             modal.classList.remove('hidden');
             document.body.classList.add('overflow-hidden'); // LOCK SCROLL
             form.action = `/passwords/${data.id}`;

@@ -5,6 +5,7 @@ use App\Http\Controllers\SocialAuthController; // Pakai controller yang benar
 use App\Http\Controllers\SocialAccountController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\PersonController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\AuthController; // Jika logout masih pakai ini
 
@@ -57,6 +58,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/dashboard', [PasswordController::class, 'index'])->name('dashboard');
 
         // CRUD Password
+        Route::patch('/passwords/move', [PasswordController::class, 'move'])->name('passwords.move');
         Route::post('/passwords', [PasswordController::class, 'store'])->name('passwords.store');
         Route::put('/passwords/{id}', [PasswordController::class, 'update'])->name('passwords.update');
         Route::delete('/passwords/{id}', [PasswordController::class, 'destroy'])->name('passwords.destroy');
@@ -69,6 +71,11 @@ Route::middleware('auth')->group(function () {
         // Hapus akun PassKeeper beserta semua datanya
         Route::get('/delete-account', [AccountController::class, 'showDeleteForm'])->name('account.delete');
         Route::delete('/delete-account', [AccountController::class, 'destroy'])->name('account.destroy');
+
+        // Orang lain yang password-nya disimpan di akun ini
+        Route::post('/people', [PersonController::class, 'store'])->name('people.store');
+        Route::put('/people/{id}', [PersonController::class, 'update'])->name('people.update');
+        Route::delete('/people/{id}', [PersonController::class, 'destroy'])->name('people.destroy');
 
         // Ganti PIN
         Route::get('/change-pin', [PinController::class, 'showChangeForm'])->name('pin.change');

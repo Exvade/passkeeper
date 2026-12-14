@@ -7,6 +7,7 @@ use App\Support\PinLock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Encryption\DecryptException; // [WAJIB ADA]
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PasswordController extends Controller
@@ -18,10 +19,12 @@ class PasswordController extends Controller
             'username' => ['required', 'string', 'max:255'],
             'site_url' => ['nullable', 'url:http,https', 'max:255'],
             'category' => ['required', 'string', 'max:255'],
+            'person_id' => ['sometimes', ...$this->personRules($request)],
             'password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:5000'],
         ], [
             'required' => 'Kolom :attribute wajib diisi.',
             'max' => 'Kolom :attribute terlalu panjang.',
+            'person_id.*' => 'Pemilik tidak ditemukan.',
             'site_url.url' => 'URL harus diawali http:// atau https://.',
         ], [
             'site_name' => 'aplikasi',
@@ -39,8 +42,24 @@ class PasswordController extends Controller
         return $data;
     }
 
+    private function personRules(Request $request): array
+    {
+        return ['nullable', 'integer', Rule::exists('people', 'id')->where('user_id', $request->user()->id)];
+    }
+
     public function index(Request $request) {
-        $query = Password::where('user_id', auth()->id());
+        $query = Password::with('person')->where('user_id', auth()->id());
+
+        // 0. Pemilik: 'me' (bawaan), 'all', atau id orang
+        $people = $request->user()->people()->withCount('passwords')->orderBy('id')->get();
+        $person = (string) $request->string('person', 'me');
+        $currentPerson = $people->firstWhere('id', (int) $person);
+        if (! $currentPerson && $person !== 'all') {
+            $person = 'me';
+        }
+        if ($person !== 'all') {
+            $query->where('person_id', $currentPerson?->id);
+        }
 
         // 1. Filter Pencarian
         $search = (string) $request->string('search');
@@ -64,16 +83,19 @@ class PasswordController extends Controller
         
         // Jika request dari AJAX (Realtime Search)
         if ($request->ajax()) {
-            return view('partials.password-list', compact('passwords'))->render();
+            return view('partials.password-list', compact('passwords', 'people', 'person', 'currentPerson'))->render();
         }
 
-        return view('dashboard', compact('passwords'));
+        $mineCount = $request->user()->passwords()->whereNull('person_id')->count();
+
+        return view('dashboard', compact('passwords', 'people', 'person', 'currentPerson', 'mineCount'));
     }
 
     public function store(Request $request) {
-        $request->user()->passwords()->create($this->validated($request, true));
+        $password = $request->user()->passwords()->create($this->validated($request, true));
 
-        return back()->with('success', 'Data tersimpan!');
+        // Buka tab pemiliknya, supaya data yang baru disimpan langsung terlihat
+        return redirect()->route('dashboard', ['person' => $password->person_id ?? 'me'])->with('success', 'Data tersimpan!');
     }
 
     public function update(Request $request, $id) {
@@ -98,6 +120,26 @@ class PasswordController extends Controller
         }
 
         return response()->json(['raw_password' => $decrypted]);
+    }
+
+    // Pindahkan beberapa password sekaligus ke pemilik lain
+    public function move(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array'],
+            'ids.*' => ['integer'],
+            'person_id' => ['present', ...$this->personRules($request)],
+        ], [
+            'ids.*' => 'Pilih password yang mau dipindahkan.',
+            'person_id.*' => 'Pemilik tidak ditemukan.',
+        ]);
+
+        $personId = $data['person_id'] ?? null;
+        $count = $request->user()->passwords()->whereIn('id', $data['ids'])->update(['person_id' => $personId]);
+        $name = $personId ? $request->user()->people()->findOrFail($personId)->name : 'Saya';
+
+        return redirect()->route('dashboard', ['person' => $personId ?? 'me'])
+            ->with('success', "{$count} password dipindahkan ke {$name}.");
     }
 
     public function toggleFavorite($id) {
@@ -140,9 +182,9 @@ class PasswordController extends Controller
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF)); // BOM Fix
             $delimiter = ';'; 
 
-            fputcsv($file, ['Kategori', 'Aplikasi', 'Username', 'Password', 'URL'], $delimiter, '"', '');
+            fputcsv($file, ['Kategori', 'Aplikasi', 'Username', 'Password', 'URL', 'Pemilik'], $delimiter, '"', '');
 
-            $passwords = Password::where('user_id', auth()->id())->get();
+            $passwords = Password::with('person')->where('user_id', auth()->id())->get();
 
             foreach ($passwords as $row) {
                 // Logic decrypt aman saat export juga
@@ -158,6 +200,7 @@ class PasswordController extends Controller
                     $row->username,
                     $pass,
                     $row->site_url,
+                    $row->person?->name ?? 'Saya',
                 ], $delimiter, '"', '');
             }
 

@@ -12,6 +12,7 @@ class Password extends Model
     // Izinkan kolom ini diisi secara massal
     protected $fillable = [
         'user_id',
+        'person_id',
         'site_name',
         'username',
         'site_url',
@@ -22,6 +23,12 @@ class Password extends Model
 
     // Jangan pernah ikut terkirim ke HTML/JSON
     protected $hidden = ['encrypted_password'];
+
+    // Milik siapa? Kosong = milik user sendiri
+    public function person()
+    {
+        return $this->belongsTo(Person::class);
+    }
 
     // Relasi: Password ini milik siapa?
     public function user()

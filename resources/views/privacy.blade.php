@@ -26,6 +26,8 @@
                     tidak menerima password Google Anda.</li>
                 <li><strong>Isi brankas:</strong> nama aplikasi, username, URL, kategori, dan password yang Anda simpan.
                 </li>
+                <li><strong>Data orang lain:</strong> nama dan password orang yang Anda tambahkan sendiri, misalnya
+                    keluarga. Pastikan Anda sudah mendapat izin mereka.</li>
                 <li><strong>PIN:</strong> disimpan dalam bentuk hash, bukan PIN aslinya.</li>
                 <li><strong>Sesi:</strong> alamat IP, jenis browser, dan waktu aktivitas terakhir, supaya Anda tetap
                     masuk.</li>

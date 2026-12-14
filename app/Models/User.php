@@ -53,6 +53,11 @@ class User extends Authenticatable
     {
         return $this->hasMany(Password::class);
     }
+    // Orang lain yang password-nya dititipkan di akun ini
+    public function people()
+    {
+        return $this->hasMany(Person::class);
+    }
     public function socialAccounts()
     {
         return $this->hasMany(SocialAccount::class);

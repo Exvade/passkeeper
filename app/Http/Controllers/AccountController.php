@@ -32,6 +32,7 @@ class AccountController extends Controller
 
         DB::transaction(function () use ($user) {
             $user->passwords()->delete();
+            $user->people()->delete();
             $user->socialAccounts()->delete();
 
             if (config('session.driver') === 'database') {
