@@ -1,25 +1,16 @@
-<IfModule mod_rewrite.c>
-    <IfModule mod_negotiation.c>
-        Options -MultiViews -Indexes
-    </IfModule>
+# Untuk shared hosting yang document root-nya adalah folder proyek ini.
+# Semua request diteruskan ke public/, sehingga .env, vendor/, storage/, dll.
+# tidak bisa diakses dari browser. Jangan taruh index.php di folder ini.
+Options -Indexes
+RewriteEngine On
 
-    RewriteEngine On
+# Lapisan kedua: tolak langsung file dan folder internal.
+RewriteRule ^\.(env|git) - [F,L,NC]
+RewriteRule ^(storage/logs|storage/framework|vendor|config|database|bootstrap)(/|$) - [F,L,NC]
+RewriteRule ^(composer\.(json|lock)|package(-lock)?\.json|artisan|hot)$ - [F,L,NC]
 
-    # Handle Authorization Header
-    RewriteCond %{HTTP:Authorization} .
-    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# Buang garis miring di akhir URL di sini, supaya "/public" tidak muncul di redirect.
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.+)/$ /$1 [L,R=301]
 
-    # Handle X-XSRF-Token Header
-    RewriteCond %{HTTP:x-xsrf-token} .
-    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
-
-    # Redirect Trailing Slashes If Not A Folder...
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
-
-    # Send Requests To Front Controller...
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteRule ^ index.php [L]
-</IfModule>
+RewriteRule ^(.*)$ public/$1 [L]
