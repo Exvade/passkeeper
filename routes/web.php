@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SocialAuthController; // Pakai controller yang benar
 use App\Http\Controllers\SocialAccountController;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\AuthController; // Jika logout masih pakai ini
@@ -11,6 +12,8 @@ use App\Http\Controllers\AuthController; // Jika logout masih pakai ini
 Route::get('/', function () {
     return view('login'); // Pastikan file 'login.blade.php' ada
 })->name('login');
+
+Route::view('/privacy', 'privacy')->name('privacy');
 
 // 2. AUTH GOOGLE (Login & Register)
 Route::get('/auth/google/redirect', [SocialAuthController::class, 'redirectToProvider'])->name('auth.google');
@@ -35,6 +38,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/locked', [PinController::class, 'showVerifyForm'])->name('pin.verify');
     Route::post('/locked', [PinController::class, 'verify'])->name('pin.check');
 
+    Route::post('/lock', [PinController::class, 'lock'])->name('pin.lock');
+
     // Buat PIN Baru (Setup)
     Route::get('/setup-pin', [PinController::class, 'showSetupForm'])->name('pin.setup'); // Konsisten pakai .setup
     Route::post('/setup-pin', [PinController::class, 'setup'])->name('pin.store');
@@ -57,7 +62,13 @@ Route::middleware('auth')->group(function () {
         Route::delete('/passwords/{id}', [PasswordController::class, 'destroy'])->name('passwords.destroy');
         Route::get('/passwords/{id}/decrypt', [PasswordController::class, 'decrypt'])->name('passwords.decrypt');
         Route::patch('/passwords/{id}/favorite', [PasswordController::class, 'toggleFavorite'])->name('passwords.favorite');
-        Route::get('/export', [PasswordController::class, 'export'])->name('passwords.export');
+        Route::post('/export', [PasswordController::class, 'export'])->name('passwords.export');
+
+        Route::post('/keep-alive', [PinController::class, 'keepAlive'])->name('pin.keep-alive');
+
+        // Hapus akun PassKeeper beserta semua datanya
+        Route::get('/delete-account', [AccountController::class, 'showDeleteForm'])->name('account.delete');
+        Route::delete('/delete-account', [AccountController::class, 'destroy'])->name('account.destroy');
 
         // Ganti PIN
         Route::get('/change-pin', [PinController::class, 'showChangeForm'])->name('pin.change');

@@ -64,6 +64,17 @@
                         <span class="text-sm font-semibold hidden sm:block">Settings</span>
                     </button>
 
+                    {{-- KUNCI SEKARANG --}}
+                    <form id="lockForm" action="{{ route('pin.lock') }}" method="POST">
+                        @csrf
+                        <button
+                            class="flex items-center gap-2 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 px-3 py-2 rounded-lg transition"
+                            title="Kunci Sekarang">
+                            <i data-feather="lock" class="w-4 h-4"></i>
+                            <span class="text-sm font-semibold hidden sm:block">Kunci</span>
+                        </button>
+                    </form>
+
                     {{-- 2. LOGOUT BUTTON (Sekarang memicu Modal, bukan langsung submit) --}}
                     <form id="realLogoutForm" action="{{ route('logout') }}" method="POST" class="hidden">
                         @csrf
@@ -101,11 +112,11 @@
                 </form>
 
                 <div class="flex gap-2">
-                    <a href="{{ route('passwords.export') }}" target="_blank"
+                    <button type="button" onclick="openExportModal()"
                         class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2.5 rounded-xl font-semibold transition flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
                         <i data-feather="download" class="w-4 h-4 text-slate-500"></i>
                         <span>Export CSV</span>
-                    </a>
+                    </button>
 
                     <button onclick="openAddModal()"
                         class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-semibold transition shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2 whitespace-nowrap">
@@ -228,7 +239,8 @@
                             </div>
                             @if (Auth::user()->socialAccounts->count() > 1)
                                 <button
-                                    onclick="openUnlinkModal('{{ route('social-accounts.destroy', $acc->id) }}', '{{ $acc->email }}')"
+                                    data-url="{{ route('social-accounts.destroy', $acc->id) }}" data-email="{{ $acc->email }}"
+                                    onclick="openUnlinkModal(this.dataset.url, this.dataset.email)"
                                     class="text-slate-400 hover:text-red-600 p-2 transition bg-white border border-slate-200 rounded-lg hover:border-red-200 hover:bg-red-50"
                                     title="Putuskan"><i data-feather="trash-2" class="w-4 h-4"></i></button>
                             @else
@@ -244,6 +256,12 @@
                 <a href="{{ route('pin.change') }}"
                     class="flex items-center justify-center gap-2 w-full bg-white text-slate-700 border border-slate-300 font-semibold py-3 rounded-xl transition hover:bg-slate-50 mt-3"><i
                         data-feather="lock" class="w-4 h-4"></i> Ganti PIN</a>
+                <div class="flex justify-center gap-4 mt-6 text-xs font-medium">
+                    <a href="{{ route('privacy') }}" class="text-slate-400 hover:text-slate-600 hover:underline">Kebijakan
+                        Privasi</a>
+                    <a href="{{ route('account.delete') }}" class="text-red-500 hover:text-red-600 hover:underline">Hapus
+                        Akun</a>
+                </div>
             </div>
         </div>
     </div>
@@ -327,6 +345,39 @@
         </div>
     </div>
 
+    {{-- EXPORT MODAL --}}
+    <div id="exportModalOverlay" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/20 backdrop-blur-sm" onclick="closeExportModal()"></div>
+        <div class="flex items-center justify-center min-h-screen px-4">
+            <div class="bg-white w-full max-w-sm p-6 rounded-3xl shadow-2xl text-center relative">
+                <div
+                    class="mx-auto flex items-center justify-center h-14 w-14 rounded-full bg-red-50 border-4 border-red-100 mb-4 text-red-500">
+                    <i data-feather="download" class="h-6 w-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800">Export Semua Password?</h3>
+                <p class="text-sm text-slate-500 mt-2">File CSV berisi password asli tanpa enkripsi. Simpan di tempat aman
+                    dan hapus setelah dipakai.</p>
+                <form id="exportForm" action="{{ route('passwords.export') }}" method="POST" class="mt-6"
+                    onsubmit="setTimeout(closeExportModal, 0)">
+                    @csrf
+                    <div class="mb-4 text-left">
+                        <label for="exportPin"
+                            class="text-xs text-slate-500 uppercase font-bold tracking-wider ml-1">Konfirmasi PIN</label>
+                        <input type="password" id="exportPin" name="pin" maxlength="6" inputmode="numeric"
+                            autocomplete="off" required placeholder="••••••"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-slate-800 text-center tracking-[0.5em] text-lg font-bold mt-1 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div class="flex gap-3">
+                        <button type="button" onclick="closeExportModal()"
+                            class="w-full bg-white border border-slate-300 text-slate-700 font-semibold py-2.5 rounded-xl hover:bg-slate-50">Batal</button>
+                        <button type="submit"
+                            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl shadow-lg shadow-indigo-600/20">Export</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     {{-- TOAST --}}
     <div id="toast"
         class="fixed bottom-6 right-6 z-50 transform transition-all duration-300 translate-y-24 opacity-0">
@@ -346,12 +397,84 @@
 
         document.addEventListener("DOMContentLoaded", function() {
             @if (session('success'))
-                showToast("{{ session('success') }}", 'success');
+                showToast(@js(session('success')), 'success');
             @endif
 
-            @if (session('error'))
-                showToast("{{ session('error') }}", 'error');
+            @if (session('error') || $errors->any())
+                showToast(@js(session('error') ?? $errors->first()), 'error');
             @endif
+        });
+
+        // --- REQUEST KE SERVER (pindah ke layar kunci kalau brankas/sesi sudah tertutup) ---
+        async function api(url, options = {}) {
+            const res = await fetch(url, {
+                ...options,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    ...options.headers
+                }
+            });
+            if ([401, 419, 423].includes(res.status)) {
+                window.location.href = "{{ route('pin.verify') }}";
+                throw new Error('Brankas terkunci');
+            }
+            return res;
+        }
+
+        // --- KUNCI OTOMATIS ---
+        // Aktivitas dibagi antar tab lewat localStorage. Server juga mengunci sendiri.
+        const IDLE_MS = {{ \App\Support\PinLock::IDLE_SECONDS }} * 1000;
+        const PING_MS = 60 * 1000;
+        const ACTIVE_KEY = 'passkeeper-last-active';
+        let lastActive = Date.now();
+        let lastPing = Date.now();
+        let locking = false;
+
+        function saveActive() {
+            try {
+                localStorage.setItem(ACTIVE_KEY, lastActive);
+            } catch (e) {}
+        }
+
+        function latestActive() {
+            try {
+                return Math.max(lastActive, Number(localStorage.getItem(ACTIVE_KEY)) || 0);
+            } catch (e) {
+                return lastActive;
+            }
+        }
+
+        function checkIdle() {
+            if (locking || Date.now() - latestActive() < IDLE_MS) return locking;
+            locking = true;
+            document.body.style.visibility = 'hidden';
+            document.getElementById('lockForm').submit();
+            return true;
+        }
+
+        function markActive() {
+            if (checkIdle() || Date.now() - lastActive < 1000) return;
+            lastActive = Date.now();
+            saveActive();
+            if (lastActive - lastPing > PING_MS) {
+                lastPing = lastActive;
+                api("{{ route('pin.keep-alive') }}", {
+                    method: 'POST'
+                }).catch(() => {});
+            }
+        }
+
+        saveActive();
+        ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart'].forEach(name =>
+            window.addEventListener(name, markActive, {
+                passive: true
+            }));
+        document.addEventListener('visibilitychange', checkIdle);
+        setInterval(checkIdle, 5000);
+        // Tombol Back setelah terkunci: jangan tampilkan halaman lama
+        window.addEventListener('pageshow', e => {
+            if (e.persisted) window.location.reload();
         });
 
         // --- TOAST SYSTEM ---
@@ -393,7 +516,7 @@
             if (currentState === 'hidden') {
                 try {
                     btn.classList.add('animate-pulse');
-                    const res = await fetch(`/passwords/${id}/decrypt`);
+                    const res = await api(`/passwords/${id}/decrypt`);
                     if (!res.ok) throw new Error("Gagal mengambil data");
                     const data = await res.json();
                     input.value = data.raw_password;
@@ -450,12 +573,8 @@
                 icon.classList.remove('star-inactive');
             }
             try {
-                const response = await fetch(`/passwords/${id}/favorite`, {
-                    method: 'PATCH',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Content-Type': 'application/json'
-                    }
+                const response = await api(`/passwords/${id}/favorite`, {
+                    method: 'PATCH'
                 });
                 if (response.ok) {
                     showToast(isActive ? 'Dihapus dari Favorite' : 'Ditambahkan ke Favorite!', 'success');
@@ -489,11 +608,8 @@
             const container = document.getElementById('password-container');
             container.style.opacity = '0.5';
             try {
-                const response = await fetch(`/dashboard?search=${search}&category=${category}`, {
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                });
+                const response = await api(`/dashboard?${new URLSearchParams({ search, category })}`);
+                if (!response.ok) throw new Error('Gagal mencari data');
                 const html = await response.text();
                 container.innerHTML = html;
                 feather.replace();
@@ -592,6 +708,19 @@
         function closeDeleteModal() {
             delModal.classList.add('hidden');
             document.body.classList.remove('overflow-hidden'); // UNLOCK SCROLL
+        }
+
+        // --- EXPORT MODAL ---
+        function openExportModal() {
+            document.getElementById('exportModalOverlay').classList.remove('hidden');
+            document.body.classList.add('overflow-hidden'); // LOCK SCROLL
+            document.getElementById('exportPin').focus();
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModalOverlay').classList.add('hidden');
+            document.body.classList.remove('overflow-hidden'); // UNLOCK SCROLL
+            document.getElementById('exportForm').reset();
         }
 
         // --- NEW: LOGOUT MODAL FUNCTIONS ---

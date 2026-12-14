@@ -36,6 +36,20 @@ class PinController extends Controller
         return redirect()->route('dashboard');
     }
 
+    // Tombol "Kunci" dan kunci otomatis
+    public function lock(Request $request)
+    {
+        PinLock::lock($request);
+
+        return redirect()->route('pin.verify');
+    }
+
+    // Dipanggil dashboard selama user masih aktif (waktu dicatat oleh middleware)
+    public function keepAlive()
+    {
+        return response()->noContent();
+    }
+
     // Buat PIN pertama kali. Kalau PIN sudah ada, jalurnya lewat ganti/lupa PIN.
     public function showSetupForm(Request $request)
     {

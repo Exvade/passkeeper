@@ -3,19 +3,48 @@
 namespace App\Http\Controllers;
 
 use App\Models\Password;
+use App\Support\PinLock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Encryption\DecryptException; // [WAJIB ADA]
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Validation\ValidationException;
 
 class PasswordController extends Controller
 {
+    private function validated(Request $request, bool $passwordRequired): array
+    {
+        $data = $request->validate([
+            'site_name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255'],
+            'site_url' => ['nullable', 'url:http,https', 'max:255'],
+            'category' => ['required', 'string', 'max:255'],
+            'password' => [$passwordRequired ? 'required' : 'nullable', 'string', 'max:5000'],
+        ], [
+            'required' => 'Kolom :attribute wajib diisi.',
+            'max' => 'Kolom :attribute terlalu panjang.',
+            'site_url.url' => 'URL harus diawali http:// atau https://.',
+        ], [
+            'site_name' => 'aplikasi',
+            'site_url' => 'URL',
+            'category' => 'kategori',
+        ]);
+
+        $password = $data['password'] ?? null;
+        unset($data['password']);
+
+        if ($password !== null) {
+            $data['encrypted_password'] = Crypt::encryptString($password);
+        }
+
+        return $data;
+    }
+
     public function index(Request $request) {
         $query = Password::where('user_id', auth()->id());
 
         // 1. Filter Pencarian
-        if ($request->has('search') && $request->search != '') {
-            $search = $request->search;
+        $search = (string) $request->string('search');
+        if ($search !== '') {
             $query->where(function($q) use ($search) {
                 $q->where('site_name', 'like', "%{$search}%")
                   ->orWhere('username', 'like', "%{$search}%");
@@ -23,8 +52,9 @@ class PasswordController extends Controller
         }
 
         // 2. Filter Kategori
-        if ($request->has('category') && $request->category != 'Semua') {
-            $query->where('category', $request->category);
+        $category = (string) $request->string('category');
+        if ($category !== '' && $category !== 'Semua') {
+            $query->where('category', $category);
         }
 
         // 3. Sorting
@@ -41,21 +71,7 @@ class PasswordController extends Controller
     }
 
     public function store(Request $request) {
-        $request->validate([
-            'site_name' => 'required',
-            'username' => 'required',
-            'password' => 'required',
-            'category' => 'required',
-        ]);
-
-        Password::create([
-            'user_id' => auth()->id(),
-            'site_name' => $request->site_name,
-            'username' => $request->username,
-            'site_url' => $request->site_url,
-            'category' => $request->category,
-            'encrypted_password' => Crypt::encryptString($request->password),
-        ]);
+        $request->user()->passwords()->create($this->validated($request, true));
 
         return back()->with('success', 'Data tersimpan!');
     }
@@ -63,18 +79,8 @@ class PasswordController extends Controller
     public function update(Request $request, $id) {
         $password = Password::where('user_id', auth()->id())->findOrFail($id);
 
-        $data = [
-            'site_name' => $request->site_name,
-            'username' => $request->username,
-            'site_url' => $request->site_url,
-            'category' => $request->category,
-        ];
+        $password->update($this->validated($request, false));
 
-        if ($request->filled('password')) {
-            $data['encrypted_password'] = Crypt::encryptString($request->password);
-        }
-
-        $password->update($data);
         return back()->with('success', 'Data diperbarui!');
     }
 
@@ -109,8 +115,15 @@ class PasswordController extends Controller
         return back()->with('success', 'Data dihapus.');
     }
 
-    public function export()
+    // Isi file tidak terenkripsi, jadi wajib konfirmasi PIN
+    public function export(Request $request)
     {
+        try {
+            PinLock::check($request->user(), (string) $request->string('pin'));
+        } catch (ValidationException $e) {
+            return redirect()->route('dashboard')->with('error', $e->validator->errors()->first());
+        }
+
         $fileName = 'passkeeper-backup-' . date('Y-m-d_H-i') . '.csv';
         
         $headers = [
@@ -127,8 +140,7 @@ class PasswordController extends Controller
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF)); // BOM Fix
             $delimiter = ';'; 
 
-            // Saya perbaiki headernya juga (Hapus URL biar sesuai data di bawahnya)
-            fputcsv($file, ['Kategori', 'Aplikasi', 'Username', 'Password'], $delimiter);
+            fputcsv($file, ['Kategori', 'Aplikasi', 'Username', 'Password', 'URL'], $delimiter, '"', '');
 
             $passwords = Password::where('user_id', auth()->id())->get();
 
@@ -144,8 +156,9 @@ class PasswordController extends Controller
                     $row->category,
                     $row->site_name,
                     $row->username,
-                    $pass
-                ], $delimiter);
+                    $pass,
+                    $row->site_url,
+                ], $delimiter, '"', '');
             }
 
             fclose($file);

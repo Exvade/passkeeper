@@ -13,16 +13,24 @@ class EnsurePinIsVerified
     {
         $user = $request->user();
 
-        // Pengguna baru: wajib buat PIN dulu
-        if (! $user->pin) {
-            return redirect()->route('pin.setup');
+        if (! $user->pin || ! PinLock::isUnlocked($request, $user)) {
+            PinLock::lock($request);
+
+            if ($request->ajax() || $request->expectsJson()) {
+                return response()->json(['message' => 'Brankas terkunci.'], 423);
+            }
+
+            // Pengguna baru wajib buat PIN dulu; sisanya ke layar kunci
+            return redirect()->route($user->pin ? 'pin.verify' : 'pin.setup');
         }
 
-        // PIN belum dimasukkan di sesi ini: ke layar kunci
-        if (! PinLock::isUnlocked($request, $user)) {
-            return redirect()->route('pin.verify');
-        }
+        PinLock::touch($request);
 
-        return $next($request);
+        $response = $next($request);
+
+        // Isi brankas tidak boleh tersimpan di cache browser
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response;
     }
 }

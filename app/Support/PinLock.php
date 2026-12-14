@@ -17,6 +17,9 @@ class PinLock
 
     public const LOCK_SECONDS = 15 * 60;
 
+    /** Brankas terkunci sendiri setelah tidak dipakai selama ini. */
+    public const IDLE_SECONDS = 10 * 60;
+
     /** Batas waktu menyelesaikan reset PIN setelah login Google ulang. */
     public const RESET_SECONDS = 10 * 60;
 
@@ -59,6 +62,18 @@ class PinLock
         $request->session()->regenerate();
         $request->session()->forget(['google_intent', 'pin_reset_until']);
         $request->session()->put('pin_verified', self::fingerprint($user));
+        self::touch($request);
+    }
+
+    public static function lock(Request $request): void
+    {
+        $request->session()->forget(['pin_verified', 'pin_last_active']);
+    }
+
+    /** Catat bahwa brankas baru saja dipakai. */
+    public static function touch(Request $request): void
+    {
+        $request->session()->put('pin_last_active', now()->timestamp);
     }
 
     /**
@@ -67,6 +82,12 @@ class PinLock
      */
     public static function isUnlocked(Request $request, User $user): bool
     {
+        $lastActive = (int) $request->session()->get('pin_last_active', 0);
+
+        if (now()->timestamp - $lastActive >= self::IDLE_SECONDS) {
+            return false;
+        }
+
         $value = $request->session()->get('pin_verified');
 
         return $user->pin && is_string($value) && hash_equals(self::fingerprint($user), $value);

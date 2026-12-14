@@ -40,6 +40,12 @@
                 <p class="text-sm text-slate-500 mt-1">Akses brankas password digital Anda.</p>
             </div>
 
+            @if (session('error') || session('success'))
+                <p
+                    class="mb-6 text-center text-xs font-medium px-3 py-2 rounded-lg {{ session('error') ? 'text-red-600 bg-red-50' : 'text-emerald-700 bg-emerald-50' }}">
+                    {{ session('error') ?? session('success') }}</p>
+            @endif
+
             {{-- TOMBOL GOOGLE --}}
             <a href="{{ route('auth.google') }}"
                 class="flex items-center justify-center gap-3 w-full bg-white text-slate-700 font-semibold py-3 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm active:scale-[0.98] mb-8">
@@ -91,7 +97,8 @@
 
         {{-- COPYRIGHT --}}
         <p class="text-center text-xs text-slate-400 mt-8">
-            &copy; {{ date('Y') }} PassKeeper Security.
+            &copy; {{ date('Y') }} PassKeeper Security. &middot;
+            <a href="{{ route('privacy') }}" class="hover:text-slate-600 hover:underline">Kebijakan Privasi</a>
         </p>
 
     </div>

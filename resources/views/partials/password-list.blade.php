@@ -15,6 +15,11 @@
     {{-- Grid Layout --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @foreach ($passwords as $pass)
+            @php
+                // Hanya http/https, dan hanya nama domain yang dikirim untuk mengambil ikon
+                $siteUrl = preg_match('#^https?://#i', (string) $pass->site_url) ? $pass->site_url : null;
+                $siteHost = $siteUrl ? parse_url($siteUrl, PHP_URL_HOST) : null;
+            @endphp
             <div
                 class="bg-white hover:shadow-lg hover:-translate-y-1 p-6 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-200 transition-all duration-300 group relative flex flex-col justify-between {{ $pass->is_favorite ? '!border-amber-200 !shadow-amber-100 ring-1 ring-amber-100' : '' }}">
 
@@ -22,16 +27,16 @@
                 <div class="flex justify-between items-start mb-5">
                     <div class="flex items-center gap-4 overflow-hidden">
                         {{-- Favicon / Icon --}}
-                        @if ($pass->site_url)
+                        @if ($siteHost)
                             <div
                                 class="w-12 h-12 rounded-xl bg-slate-50 border border-slate-100 p-1 flex items-center justify-center shrink-0">
-                                <img src="https://www.google.com/s2/favicons?domain={{ $pass->site_url }}&sz=64"
+                                <img src="https://www.google.com/s2/favicons?domain={{ urlencode($siteHost) }}&sz=64" alt="" referrerpolicy="no-referrer"
                                     class="w-8 h-8 object-contain">
                             </div>
                         @else
                             <div
                                 class="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-xl shrink-0">
-                                {{ substr($pass->site_name, 0, 1) }}
+                                {{ mb_substr($pass->site_name, 0, 1) }}
                             </div>
                         @endif
 
@@ -67,7 +72,7 @@
                         class="flex justify-between items-center text-xs font-medium bg-slate-50 p-2.5 rounded-lg border border-slate-200 group-hover:border-slate-300 transition">
                         <span class="text-slate-500 truncate mr-2">User: <span
                                 class="text-slate-700 font-bold select-all">{{ $pass->username }}</span></span>
-                        <button onclick="copyText('{{ $pass->username }}')"
+                        <button onclick="copyText(this.dataset.copy)" data-copy="{{ $pass->username }}"
                             class="text-slate-400 hover:text-indigo-600 transition shrink-0" title="Salin Username">
                             <i data-feather="copy" class="w-4 h-4"></i>
                         </button>
@@ -93,8 +98,8 @@
 
                 {{-- Footer Actions --}}
                 <div class="flex justify-between items-center pt-4 border-t border-slate-100 mt-auto">
-                    @if ($pass->site_url)
-                        <a href="{{ $pass->site_url }}" target="_blank"
+                    @if ($siteUrl)
+                        <a href="{{ $siteUrl }}" target="_blank" rel="noopener noreferrer"
                             class="text-xs font-semibold text-slate-500 hover:text-indigo-600 flex items-center gap-1.5 transition py-1 px-2 rounded hover:bg-indigo-50">
                             <i data-feather="external-link" class="w-3.5 h-3.5"></i> Buka Website
                         </a>

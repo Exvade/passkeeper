@@ -20,6 +20,9 @@ class Password extends Model
         'is_favorite',
     ];
 
+    // Jangan pernah ikut terkirim ke HTML/JSON
+    protected $hidden = ['encrypted_password'];
+
     // Relasi: Password ini milik siapa?
     public function user()
     {

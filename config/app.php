@@ -123,4 +123,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Email yang ditampilkan di halaman Kebijakan Privasi
+    'privacy_contact' => env('PRIVACY_CONTACT_EMAIL'),
+
 ];
