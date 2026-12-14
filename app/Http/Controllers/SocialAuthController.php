@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\SocialAccount;
+use App\Support\PinLock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,16 +16,46 @@ class SocialAuthController extends Controller
     /**
      * Redirect user ke halaman login Google.
      */
-    public function redirectToProvider()
+    public function redirectToProvider(Request $request)
     {
-        return Socialite::driver('google')->redirect();
+        $request->session()->forget(['google_intent', 'pin_reset_until']);
+
+        // Sudah login berarti mau menambah akun Google: brankas harus terbuka dulu
+        if ($user = $request->user()) {
+            if (! PinLock::isUnlocked($request, $user)) {
+                return redirect()->route('pin.verify');
+            }
+
+            $request->session()->put('google_intent', 'link');
+        }
+
+        return $this->toGoogle();
+    }
+
+    /**
+     * Lupa PIN: minta user memilih akun Google-nya lagi sebelum boleh membuat PIN baru.
+     */
+    public function redirectForPinReset(Request $request)
+    {
+        $request->session()->forget('pin_reset_until');
+        $request->session()->put('google_intent', 'reset_pin');
+
+        return $this->toGoogle();
+    }
+
+    private function toGoogle()
+    {
+        return Socialite::driver('google')->with(['prompt' => 'select_account'])->redirect();
     }
 
     /**
      * Handle callback dari Google (Login & Linking).
      */
-    public function handleProviderCallback()
+    public function handleProviderCallback(Request $request)
     {
+        // Sekali pakai, supaya callback tidak bisa dipakai untuk tujuan lain
+        $intent = $request->session()->pull('google_intent');
+
         try {
             // Ambil data user dari Google
             $googleUser = Socialite::driver('google')->user();
@@ -39,6 +70,23 @@ class SocialAuthController extends Controller
             // ---------------------------------------------------------
             if (Auth::check()) {
                 $currentUser = Auth::user();
+
+                // Lupa PIN: akun Google harus salah satu yang terhubung ke user ini
+                if ($intent === 'reset_pin') {
+                    if (! $existingSocialAccount || $existingSocialAccount->user_id != $currentUser->id) {
+                        return redirect()->route('pin.verify')
+                            ->withErrors(['pin' => 'Akun Google itu tidak terhubung ke brankas ini.']);
+                    }
+
+                    $request->session()->put('pin_reset_until', now()->timestamp + PinLock::RESET_SECONDS);
+
+                    return redirect()->route('pin.reset');
+                }
+
+                // Menambah akun: hanya kalau diminta dari Settings dan brankas terbuka
+                if ($intent !== 'link' || ! PinLock::isUnlocked($request, $currentUser)) {
+                    return redirect()->route('dashboard');
+                }
 
                 // Cek Konflik: Akun Google sudah ada, TAPI punya orang lain
                 if ($existingSocialAccount && $existingSocialAccount->user_id != $currentUser->id) {
@@ -112,6 +160,12 @@ class SocialAuthController extends Controller
 
         } catch (Exception $e) {
             // Log error jika perlu: \Log::error($e->getMessage());
+            if (Auth::check()) {
+                return $intent === 'reset_pin'
+                    ? redirect()->route('pin.verify')->withErrors(['pin' => 'Verifikasi Google gagal atau dibatalkan.'])
+                    : redirect()->route('dashboard')->with('error', 'Verifikasi Google gagal atau dibatalkan.');
+            }
+
             return redirect()->route('login')->with('error', 'Terjadi kesalahan saat autentikasi Google.');
         }
     }
@@ -132,30 +186,5 @@ class SocialAuthController extends Controller
 
         // Jika sudah punya PIN, arahkan ke dashboard (atau verify pin)
         return redirect()->route('pin.verify');
-    }
-
-    /**
-     * Hapus koneksi akun Google (Unlink).
-     */
-    public function destroy($id)
-    {
-        $socialAccount = SocialAccount::findOrFail($id);
-
-        // Security: Pastikan akun yang mau dihapus adalah milik user yang sedang login
-        if ($socialAccount->user_id != Auth::id()) {
-            abort(403);
-        }
-
-        // Validasi: Jangan biarkan user menghapus satu-satunya akses login
-        if (Auth::user()->socialAccounts()->count() <= 1) {
-            return redirect()->route('dashboard')
-                ->with('error', 'Tidak bisa menghapus! Ini adalah satu-satunya akses login Anda.');
-        }
-
-        // Hapus
-        $socialAccount->delete();
-
-        return redirect()->route('dashboard')
-            ->with('success', 'Koneksi akun Google berhasil diputuskan.');
     }
 }

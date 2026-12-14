@@ -15,7 +15,7 @@
 
     <title>Dashboard - PassKeeper</title>
     @vite('resources/css/app.css')
-    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="{{ asset('js/feather-4.29.2.min.js') }}"></script>
     <style>
         .star-active {
             fill: #fbbf24;
@@ -241,6 +241,9 @@
                 <a href="{{ route('auth.google') }}"
                     class="flex items-center justify-center gap-2 w-full bg-white text-slate-700 border border-slate-300 font-semibold py-3 rounded-xl transition hover:bg-slate-50 active:scale-[0.98]"><i
                         data-feather="plus-circle" class="w-4 h-4"></i> Hubungkan Google Lain</a>
+                <a href="{{ route('pin.change') }}"
+                    class="flex items-center justify-center gap-2 w-full bg-white text-slate-700 border border-slate-300 font-semibold py-3 rounded-xl transition hover:bg-slate-50 mt-3"><i
+                        data-feather="lock" class="w-4 h-4"></i> Ganti PIN</a>
             </div>
         </div>
     </div>

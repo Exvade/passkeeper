@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SocialAuthController; // Pakai controller yang benar
+use App\Http\Controllers\SocialAccountController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PinController;
 use App\Http\Controllers\AuthController; // Jika logout masih pakai ini
@@ -38,6 +39,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/setup-pin', [PinController::class, 'showSetupForm'])->name('pin.setup'); // Konsisten pakai .setup
     Route::post('/setup-pin', [PinController::class, 'setup'])->name('pin.store');
 
+    // Lupa PIN: login Google ulang, lalu buat PIN baru
+    Route::post('/forgot-pin', [SocialAuthController::class, 'redirectForPinReset'])->name('pin.forgot');
+    Route::get('/reset-pin', [PinController::class, 'showResetForm'])->name('pin.reset');
+    Route::post('/reset-pin', [PinController::class, 'reset'])->name('pin.reset.store');
+
 
     // B. ROUTE DASHBOARD (DILINDUNGI PIN)
     // Hanya bisa diakses kalau sudah login DAN sudah masukkan PIN
@@ -53,8 +59,12 @@ Route::middleware('auth')->group(function () {
         Route::patch('/passwords/{id}/favorite', [PasswordController::class, 'toggleFavorite'])->name('passwords.favorite');
         Route::get('/export', [PasswordController::class, 'export'])->name('passwords.export');
 
+        // Ganti PIN
+        Route::get('/change-pin', [PinController::class, 'showChangeForm'])->name('pin.change');
+        Route::put('/change-pin', [PinController::class, 'change'])->name('pin.update');
+
         // Hapus Akun Google (Unlink)
-        Route::delete('/social-accounts/{id}', [SocialAuthController::class, 'destroy'])->name('social-accounts.destroy');
+        Route::delete('/social-accounts/{id}', [SocialAccountController::class, 'destroy'])->name('social-accounts.destroy');
     });
 
 });

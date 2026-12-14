@@ -33,7 +33,7 @@
 
             {{-- TITLE --}}
             <h2 class="text-lg font-bold text-slate-900">Buat PIN Master</h2>
-            <p class="text-sm text-slate-500 mt-1 mb-8">PIN ini digunakan untuk membuka enkripsi data.</p>
+            <p class="text-sm text-slate-500 mt-1 mb-8">PIN ini diminta setiap kali brankas dibuka.</p>
 
             {{-- FORM --}}
             <form action="{{ route('pin.store') }}" method="POST" class="space-y-4">

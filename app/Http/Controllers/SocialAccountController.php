@@ -2,35 +2,34 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PinLock;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use App\Models\SocialAccount;
+use Illuminate\Validation\ValidationException;
 
 class SocialAccountController extends Controller
 {
+    /**
+     * Putuskan akun Google. Wajib konfirmasi PIN.
+     */
     public function destroy(Request $request, $id)
     {
-        $user = auth()->user();
+        $user = $request->user();
+        $account = $user->socialAccounts()->findOrFail($id);
 
-        // 1. Validasi Input PIN
-        $request->validate([
-            'pin' => 'required|numeric|digits:6',
-        ]);
-
-        // 2. Cek Kebenaran PIN
-        if (!Hash::check($request->pin, $user->pin)) {
-            return back()->with('error', 'PIN salah! Gagal menghapus akun.');
+        try {
+            PinLock::check($user, (string) $request->string('pin'));
+        } catch (ValidationException $e) {
+            return redirect()->route('dashboard')->with('error', $e->validator->errors()->first());
         }
 
-        // 3. Cek apakah ini akun terakhir?
         if ($user->socialAccounts()->count() <= 1) {
-            return back()->with('error', 'Tidak bisa menghapus! Kamu harus punya minimal 1 akun Google terhubung.');
+            return redirect()->route('dashboard')
+                ->with('error', 'Tidak bisa menghapus! Ini adalah satu-satunya akses login Anda.');
         }
 
-        // 4. Hapus Akun
-        $account = $user->socialAccounts()->where('id', $id)->firstOrFail();
         $account->delete();
 
-        return back()->with('success', 'Akses akun Google tersebut telah dicabut.');
+        return redirect()->route('dashboard')
+            ->with('success', 'Koneksi akun Google berhasil diputuskan.');
     }
 }

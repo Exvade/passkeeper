@@ -55,6 +55,13 @@
                 </button>
             </form>
 
+            <form action="{{ route('pin.forgot') }}" method="POST" class="mt-5">
+                @csrf
+                <button class="text-xs text-indigo-600 hover:text-indigo-700 font-medium hover:underline transition">
+                    Lupa PIN? Verifikasi lewat Google
+                </button>
+            </form>
+
         </div>
 
         {{-- FOOTER INFO --}}

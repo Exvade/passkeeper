@@ -2,46 +2,111 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PinLock;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 
 class PinController extends Controller
 {
-    // Tampilkan Form Verify (Lock Screen)
-    public function showVerifyForm() {
+    private const NEW_PIN_RULES = ['required', 'string', 'regex:/\A[0-9]{6}\z/', 'confirmed'];
+
+    private const MESSAGES = [
+        'pin.required' => 'PIN wajib diisi.',
+        'pin.regex' => 'PIN harus 6 digit angka.',
+        'pin.confirmed' => 'Konfirmasi PIN tidak sama.',
+        'current_pin.required' => 'PIN lama wajib diisi.',
+    ];
+
+    // Layar kunci
+    public function showVerifyForm(Request $request)
+    {
+        if (! $request->user()->pin) {
+            return redirect()->route('pin.setup');
+        }
+
         return view('auth.pin-verify');
     }
 
-    // Cek PIN Benar/Salah
-    public function verify(Request $request) {
-        $request->validate(['pin' => 'required|numeric|digits:6']);
+    public function verify(Request $request)
+    {
+        $request->validate(['pin' => ['required', 'string']], self::MESSAGES);
 
-        $user = auth()->user();
+        PinLock::check($request->user(), $request->input('pin'));
+        PinLock::unlock($request, $request->user());
 
-        if (Hash::check($request->pin, $user->pin)) {
-            // PIN Benar: Simpan status di session
-            $request->session()->put('pin_verified', true);
-            return redirect()->route('dashboard');
-        }
-
-        return back()->withErrors(['pin' => 'PIN salah! Coba lagi.']);
+        return redirect()->route('dashboard');
     }
 
-    // Tampilkan Form Setup (Untuk User Baru)
-    public function showSetupForm() {
+    // Buat PIN pertama kali. Kalau PIN sudah ada, jalurnya lewat ganti/lupa PIN.
+    public function showSetupForm(Request $request)
+    {
+        if ($request->user()->pin) {
+            return redirect()->route('pin.verify');
+        }
+
         return view('auth.pin-setup');
     }
 
-    // Simpan PIN Baru
-    public function setup(Request $request) {
-        $request->validate(['pin' => 'required|numeric|digits:6|confirmed']); // butuh field pin_confirmation
+    public function setup(Request $request)
+    {
+        if ($request->user()->pin) {
+            return redirect()->route('pin.verify');
+        }
 
-        $user = auth()->user();
-        $user->update(['pin' => Hash::make($request->pin)]);
-
-        // Auto verify setelah setup
-        $request->session()->put('pin_verified', true);
+        $request->validate(['pin' => self::NEW_PIN_RULES], self::MESSAGES);
+        PinLock::setPin($request, $request->user(), $request->input('pin'));
 
         return redirect()->route('dashboard')->with('success', 'PIN Keamanan berhasil dibuat!');
+    }
+
+    // Ganti PIN (brankas sudah terbuka, tetap minta PIN lama)
+    public function showChangeForm()
+    {
+        return view('auth.pin-change');
+    }
+
+    public function change(Request $request)
+    {
+        $request->validate([
+            'current_pin' => ['required', 'string'],
+            'pin' => self::NEW_PIN_RULES,
+        ], self::MESSAGES);
+
+        PinLock::check($request->user(), $request->input('current_pin'), 'current_pin');
+        PinLock::setPin($request, $request->user(), $request->input('pin'));
+
+        return redirect()->route('dashboard')->with('success', 'PIN berhasil diganti.');
+    }
+
+    // Lupa PIN: hanya bisa dibuka setelah login Google ulang (lihat SocialAuthController)
+    public function showResetForm(Request $request)
+    {
+        if (! $this->mayReset($request)) {
+            return $this->resetExpired();
+        }
+
+        return view('auth.pin-reset');
+    }
+
+    public function reset(Request $request)
+    {
+        if (! $this->mayReset($request)) {
+            return $this->resetExpired();
+        }
+
+        $request->validate(['pin' => self::NEW_PIN_RULES], self::MESSAGES);
+        PinLock::setPin($request, $request->user(), $request->input('pin'));
+
+        return redirect()->route('dashboard')->with('success', 'PIN baru berhasil dibuat.');
+    }
+
+    private function mayReset(Request $request): bool
+    {
+        return $request->session()->get('pin_reset_until', 0) > now()->timestamp;
+    }
+
+    private function resetExpired()
+    {
+        return redirect()->route('pin.verify')
+            ->withErrors(['pin' => 'Waktu reset habis. Silakan ulangi Lupa PIN.']);
     }
 }
